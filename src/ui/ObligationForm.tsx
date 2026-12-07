@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { parseRubToKop, initialSince, type Obligation } from "../domain";
+import { parseRubToKop, initialSince, monthKey, type Obligation } from "../domain";
 import { addObligation, updateObligation } from "../store";
 import { useAppState } from "./useAppState";
 
@@ -37,6 +37,12 @@ export default function ObligationForm({ ob }: { ob?: Obligation }) {
   const [rate, setRate] = useState(sotToInput(ob?.rateSot ?? null));
   const [endM, setEndM] = useState(ob?.endMonth ?? "");
   const [isEv, setIsEv] = useState(!!ob?.event);
+  // давно действует — платежи считаются с текущего месяца; только что взято — со следующего
+  const [oldOb, setOldOb] = useState(() => {
+    if (!ob?.since) return true;
+    const t = new Date();
+    return ob.since <= monthKey(t.getFullYear(), t.getMonth());
+  });
   const [evt, setEvt] = useState(ob?.event ?? "");
   const [rec, setRec] = useState(ob?.recipient ?? "");
   const [note, setNote] = useState(ob?.note ?? "");
@@ -66,8 +72,12 @@ export default function ObligationForm({ ob }: { ob?: Obligation }) {
       // 0 в остатке = «без остатка» (регулярный платёж), чтобы не уводить запись в кредиты
       balanceKop: !isEv && balNum === 0 ? null : balNum,
       startKop: firstNum !== null && firstNum <= 0 ? null : firstNum,
-      // новое обязательство не может быть пропущенным за время до его появления
-      since: isEv ? null : (editing && ob?.since ? ob.since : initialSince(dayN, new Date())),
+      // давно действующее учитывается и в этом месяце; только что взятое — со следующего
+      since: isEv
+        ? null
+        : oldOb
+          ? monthKey(new Date().getFullYear(), new Date().getMonth())
+          : initialSince(dayN, new Date()),
       rateSot: parseRateToSot(rate),
       endMonth: endM || null,
       event: isEv ? (evt.trim() || "") : null,
@@ -110,6 +120,16 @@ export default function ObligationForm({ ob }: { ob?: Obligation }) {
         <label className="f">День платежа</label>
         <input type="number" min={1} max={31} value={day} onChange={e => setDay(e.target.value)} disabled={isEv} placeholder="От 1 до 31" />
         <div className="err">{errors.day}</div>
+
+        {!isEv && (
+          <>
+            <label className="f">Платежи учитывать</label>
+            <select value={oldOb ? "old" : "new"} onChange={e => setOldOb(e.target.value === "old")}>
+              <option value="old">С этого месяца — обязательство у вас уже давно</option>
+              <option value="new">Со следующего месяца — обязательство только что взято</option>
+            </select>
+          </>
+        )}
 
         <details>
           <summary>Подробнее (необязательно)</summary>
