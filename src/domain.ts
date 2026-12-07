@@ -19,6 +19,8 @@ export interface Obligation {
   day: number;
   /** остаток; null — регулярный платёж без конечного остатка */
   balanceKop: number | null;
+  /** первоначальная сумма из договора; поле опционально — старые копии данных его не содержат */
+  startKop?: number | null;
   /** ставка, сотые доли процента в год; null — неизвестна */
   rateSot: number | null;
   /** дата окончания по графику банка, "YYYY-MM"; null — неизвестна */
@@ -42,15 +44,18 @@ export interface JournalEntry {
 export interface MonthPayment {
   ob: Obligation;
   date: Date;
+  /** к оплате за месяц */
   amountKop: number;
-  status: "paid" | "missed" | "upcoming";
-  journal: JournalEntry | null;
+  /** фактически отмечено за месяц (частичные оплаты суммируются) */
+  paidKop: number;
+  status: "paid" | "partial" | "missed" | "upcoming";
 }
 
 export interface MonthTotals {
   count: number;
   sum: number;
   paidN: number;
+  partialN: number;
   paidSum: number;
   remainSum: number;
   missN: number;
@@ -167,12 +172,14 @@ export function isEvent(ob: Pick<Obligation, "event">): boolean {
 
 /* ---------- платежи месяца ---------- */
 
-export function isPaidIn(ob: Pick<Obligation, "id">, journal: JournalEntry[], y: number, mIdx: number): JournalEntry | null {
+export function paidInMonth(ob: Pick<Obligation, "id">, journal: JournalEntry[], y: number, mIdx: number): number {
+  // сумма всех отмеченных оплат за месяц: частичные оплаты складываются
   const key = monthKey(y, mIdx);
+  let s = 0;
   for (const j of journal) {
-    if (j.obId === ob.id && j.date.slice(0, 7) === key) return j;
+    if (j.obId === ob.id && j.date.slice(0, 7) === key) s += j.amountKop;
   }
-  return null;
+  return s;
 }
 
 export function monthPayments(obligations: Obligation[], journal: JournalEntry[], y: number, mIdx: number, today?: Date): MonthPayment[] {
@@ -183,23 +190,29 @@ export function monthPayments(obligations: Obligation[], journal: JournalEntry[]
   for (const o of obligations) {
     if (o.status !== "active" || !o.payKop) continue;
     const d = payDateFor(o.day, y, mIdx);
-    const pj = isPaidIn(o, journal, y, mIdx);
-    const status: MonthPayment["status"] = pj ? "paid" : d < t ? "missed" : "upcoming";
-    out.push({ ob: o, date: d, amountKop: o.payKop, status, journal: pj });
+    const paid = paidInMonth(o, journal, y, mIdx);
+    const full = paid >= o.payKop;
+    const past = d < t;
+    const status: MonthPayment["status"] = full ? "paid" : past ? "missed" : paid > 0 ? "partial" : "upcoming";
+    out.push({ ob: o, date: d, amountKop: o.payKop, paidKop: paid, status });
   }
   out.sort((a, b) => a.date.getTime() - b.date.getTime());
   return out;
 }
 
 export function monthTotals(pays: MonthPayment[]): MonthTotals {
-  let sum = 0, paidN = 0, paidSum = 0, remainSum = 0, missN = 0;
+  let sum = 0, paidN = 0, partialN = 0, paidSum = 0, remainSum = 0, missN = 0;
   for (const p of pays) {
     sum += p.amountKop;
-    if (p.status === "paid") { paidN++; paidSum += p.amountKop; }
-    else remainSum += p.amountKop;
-    if (p.status === "missed") missN++;
+    paidSum += p.paidKop;
+    if (p.status === "paid") paidN++;
+    else {
+      remainSum += Math.max(0, p.amountKop - p.paidKop);
+      if (p.status === "partial") partialN++;
+      if (p.status === "missed") missN++;
+    }
   }
-  return { count: pays.length, sum, paidN, paidSum, remainSum, missN };
+  return { count: pays.length, sum, paidN, partialN, paidSum, remainSum, missN };
 }
 
 /* ---------- финансовая нагрузка ---------- */
@@ -294,4 +307,114 @@ export function effRate(ob: Pick<Obligation, "rateSot" | "balanceKop" | "payKop"
     if (r !== null && r >= 0) return { rateSot: r, est: true };
   }
   return null;
+}
+
+/* ---------- прогресс погашения ---------- */
+
+export interface PayoffProgress {
+  paidKop: number;
+  leftKop: number;
+  pct: number;
+}
+
+export function payoffProgress(ob: Pick<Obligation, "startKop" | "balanceKop">): PayoffProgress | null {
+  // прогресс считается только если известна первоначальная сумма;
+  // остаток больше первоначальной не должен давать отрицательный прогресс
+  const first = ob.startKop ?? null;
+  if (!first || first <= 0 || ob.balanceKop === null) return null;
+  const paid = Math.min(first, Math.max(0, first - ob.balanceKop));
+  return { paidKop: paid, leftKop: ob.balanceKop, pct: Math.min(100, Math.round((paid / first) * 100)) };
+}
+
+/* ---------- прогноз завершения ---------- */
+
+export interface CloseForecast {
+  /** месяц закрытия "YYYY-MM" */
+  endKey: string;
+  /** сколько платежей осталось до закрытия */
+  paymentsLeft: number;
+  /** true — расчёт по текущему темпу, а не по графику банка */
+  est: boolean;
+}
+
+export function closeForecast(ob: Obligation, today?: Date): CloseForecast | null {
+  if (ob.status !== "active" || !ob.payKop) return null;
+  if (ob.balanceKop === null || ob.balanceKop <= 0) return null;
+  if (ob.endMonth) {
+    const n = monthsToEnd(ob.endMonth, today);
+    if (n > 0) return { endKey: ob.endMonth, paymentsLeft: n, est: false };
+    // дата из договора прошла — считаем по текущему темпу ниже
+  }
+  const er = effRate(ob, today);
+  const sim = simulateClose(ob.balanceKop, er ? er.rateSot : null, ob.payKop);
+  if (!sim) return null;
+  const d0 = nextPayDate(ob, today);
+  const last = payDateFor(ob.day, d0.getFullYear(), d0.getMonth() + sim.months - 1);
+  const p2 = (n: number) => (n < 10 ? "0" : "") + n;
+  return { endKey: last.getFullYear() + "-" + p2(last.getMonth() + 1), paymentsLeft: sim.months, est: true };
+}
+
+export interface ForecastRow {
+  ob: Obligation;
+  fc: CloseForecast;
+}
+
+export function forecastList(obligations: Obligation[], today?: Date): ForecastRow[] {
+  const out: ForecastRow[] = [];
+  for (const o of obligations) {
+    const fc = closeForecast(o, today);
+    if (fc) out.push({ ob: o, fc });
+  }
+  out.sort((a, b) => (a.fc.endKey < b.fc.endKey ? -1 : 1));
+  return out;
+}
+
+export interface HorizonForecast {
+  months: number;
+  /** сколько закроется в пределах горизонта */
+  closingN: number;
+  /** из скольких с прогнозом вообще */
+  ofN: number;
+  /** насколько уменьшится сумма платежей в месяц */
+  freedKop: number;
+}
+
+export function forecastHorizons(obligations: Obligation[], horizons: number[], today?: Date): HorizonForecast[] {
+  const rows = forecastList(obligations, today);
+  const t0 = today ?? new Date();
+  return horizons.map(h => {
+    const lim = new Date(t0.getFullYear(), t0.getMonth() + h, 1);
+    const p2 = (n: number) => (n < 10 ? "0" : "") + n;
+    const limKey = lim.getFullYear() + "-" + p2(lim.getMonth() + 1);
+    let closingN = 0, freedKop = 0;
+    for (const r of rows) {
+      if (r.fc.endKey <= limKey) { closingN++; freedKop += r.ob.payKop ?? 0; }
+    }
+    return { months: h, closingN, ofN: rows.length, freedKop };
+  });
+}
+
+/* ---------- история изменения остатка ---------- */
+
+export interface BalancePoint {
+  date: string; // "YYYY-MM-DD"
+  balanceKop: number;
+}
+
+export function balanceHistory(ob: Obligation, journal: JournalEntry[]): BalancePoint[] | null {
+  if (ob.balanceKop === null) return null;
+  const rows = journal
+    .filter(j => j.obId === ob.id && (j.bodyKop ?? 0) > 0)
+    .sort((a, b) => (a.date < b.date ? -1 : 1));
+  if (rows.length === 0) return null;
+  // от текущего остатка назад по журналу: остаток до каждой оплаты
+  const pts: BalancePoint[] = [{ date: rows[rows.length - 1]!.date, balanceKop: ob.balanceKop }];
+  let b = ob.balanceKop;
+  for (let i = rows.length - 1; i > 0; i--) {
+    b += rows[i]!.bodyKop!;
+    pts.unshift({ date: rows[i - 1]!.date, balanceKop: b });
+  }
+  pts.unshift({ date: rows[0]!.date, balanceKop: b + rows[0]!.bodyKop! });
+  if (pts.length > 8) return [pts[0]!, ...pts.slice(pts.length - 6)];
+  return pts;
 }

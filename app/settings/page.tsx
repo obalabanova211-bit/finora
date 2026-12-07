@@ -43,17 +43,31 @@ export default function SettingsPage() {
 
   const n = st.obligations.length;
 
+  // копия старше 30 дней (или её ещё не было) — мягкое напоминание
+  let backupStale = false;
+  if (st.obligations.length > 0) {
+    if (!st.lastBackup) backupStale = true;
+    else {
+      const p = st.lastBackup.split(".");
+      if (p.length === 3) {
+        const d = new Date(parseInt(p[2]!, 10), parseInt(p[1]!, 10) - 1, parseInt(p[0]!, 10));
+        backupStale = Date.now() - d.getTime() > 30 * 24 * 3600 * 1000;
+      }
+    }
+  }
+
   return (
     <>
       <h1>Настройки</h1>
 
       <h2>Резервная копия</h2>
       <div className="card">
-        <p className="mut sm" style={{ marginBottom: 8 }}>Данные живут только в этом браузере. Периодически сохраняйте копию — это защита от очистки браузера и способ перенести данные на другое устройство.</p>
+        <p className="mut sm" style={{ marginBottom: 8 }}>Ваши данные хранятся в этом браузере на этом устройстве. Между устройствами они не синхронизируются — копия в файле это способ перенести их и защитить от потери.</p>
         <button className="btn" onClick={saveFile}>Сохранить файл копии</button>
         <button className="btn ghost" onClick={() => fileRef.current?.click()}>Загрузить копию из файла</button>
         <input ref={fileRef} type="file" accept=".json,application/json" style={{ display: "none" }} onChange={e => onFile(e.target.files?.[0])} />
         <p className="mut sm" style={{ marginTop: 8 }}>{st.lastBackup ? "Последняя копия: " + st.lastBackup : "Копий ещё не было."}</p>
+        {backupStale && <div className="ok-note" style={{ marginBottom: -4 }}>Пора сохранить копию: данные живут только в этом браузере, и при его очистке пропадут.</div>}
       </div>
 
       <h2>Сброс</h2>

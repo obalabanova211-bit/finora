@@ -75,7 +75,7 @@ details{margin-top:14px} summary{cursor:pointer;font-weight:600;color:var(--acc)
 .cal-grid .d.paid{color:var(--ok)}
 .cal-grid .d.miss{color:var(--red);font-weight:700}
 .dot{position:absolute;bottom:4px;left:50%;transform:translateX(-50%);width:5px;height:5px;border-radius:50%}
-.dot.u{background:var(--acc)} .dot.p{background:var(--ok)} .dot.m{background:var(--red)}
+.dot.u{background:var(--acc)} .dot.p{background:var(--ok)} .dot.h{background:#9DC3B2} .dot.m{background:var(--red)}
 
 /* полосы аналитики */
 .bar{height:10px;background:#F1EDE6;border-radius:6px;overflow:hidden;margin:6px 0 12px}
@@ -109,3 +109,10 @@ details{margin-top:14px} summary{cursor:pointer;font-weight:600;color:var(--acc)
 .red-note{background:var(--red-soft);border:1px solid #F0D5D0;color:var(--red);border-radius:12px;padding:10px 14px;font-size:14px;margin:10px 0}
 .ok-note{background:var(--acc-soft);border:1px solid #D3E4DF;color:var(--ok);border-radius:12px;padding:10px 14px;font-size:14px;margin:10px 0}
 .soon{display:inline-block;margin-left:6px;font-size:10px;font-weight:600;color:var(--mut);background:#F1EDE6;border-radius:8px;padding:1px 6px}
+
+/* стартовый экран знакомства */
+.welcome{text-align:left}
+.welcome-list{list-style:none;margin:4px 0}
+.welcome-list li{padding:7px 0 7px 28px;position:relative;border-bottom:1px solid var(--line)}
+.welcome-list li:last-child{border-bottom:0}
+.welcome-list li::before{content:"✓";position:absolute;left:4px;top:7px;color:var(--ok);font-weight:700}

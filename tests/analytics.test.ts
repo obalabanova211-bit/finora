@@ -6,7 +6,7 @@ const TODAY = new Date(2026, 10, 21);
 
 function payOf(cat: string, amountKop: number): MonthPayment {
   const ob = { id: 1, name: "", category: cat, payKop: amountKop, day: 1, balanceKop: null, rateSot: null, endMonth: null, event: null, status: "active" as const };
-  return { ob, date: new Date(2026, 10, 1), amountKop, status: "upcoming" as const, journal: null };
+  return { ob, date: new Date(2026, 10, 1), amountKop, paidKop: 0, status: "upcoming" as const };
 }
 
 describe("доли категорий", () => {

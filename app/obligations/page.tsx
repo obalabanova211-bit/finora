@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { fmtKop, MONTH_RU_G, isEvent, isPaidIn, nextPayDate, payDateFor } from "../../src/domain";
+import { fmtKop, MONTH_RU_G, isEvent, paidInMonth, nextPayDate, payDateFor } from "../../src/domain";
 import { listSections, sectionTotals } from "../../src/store";
 import type { Obligation } from "../../src/domain";
 import { useAppState } from "../../src/ui/useAppState";
@@ -69,7 +69,7 @@ export default function ListPage() {
   const t = new Date();
   const y = t.getFullYear(), m = t.getMonth();
   const missedOf = (o: Obligation) =>
-    !!(o.status === "active" && o.payKop && !isPaidIn(o, st.journal, y, m) && payDateFor(o.day, y, m) < t);
+    !!(o.status === "active" && o.payKop && paidInMonth(o, st.journal, y, m) < o.payKop && payDateFor(o.day, y, m) < t);
 
   const secs = listSections(st);
   const miss = [...secs.credits, ...secs.regular].filter(missedOf);

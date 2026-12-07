@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { fmtKop, loadPercent, monthPayments, monthTotals, MONTH_RU } from "../../src/domain";
+import { fmtKop, loadPercent, monthPayments, monthTotals, forecastHorizons, MONTH_RU } from "../../src/domain";
 import { categoryShares, paidByMonth } from "../../src/store";
 import { useAppState } from "../../src/ui/useAppState";
 import Toast from "../../src/ui/Toast";
@@ -18,6 +18,7 @@ export default function AnalyticsPage() {
   const load = loadPercent(pays, st.incomeKop);
   const shares = categoryShares(pays);
   const months = paidByMonth(st.journal, y, m);
+  const hz = forecastHorizons(st.obligations, [3, 6, 12], t);
 
   return (
     <>
@@ -56,6 +57,21 @@ export default function AnalyticsPage() {
           </div>
         ))}
       </div>
+
+      {hz.some(h => h.ofN > 0) && (
+        <>
+          <h2>Прогноз</h2>
+          <div className="card">
+            {hz.map(h => (
+              <div className="jrow" key={h.months}>
+                <span>Через {h.months} мес.<br /><span className="mut sm">{h.closingN === 0 ? "ничего не закроется" : "закроется " + h.closingN + " из " + h.ofN + " с прогнозом"}</span></span>
+                <b className="num">{h.freedKop > 0 ? "−" + fmtKop(h.freedKop) + "/мес" : "—"}</b>
+              </div>
+            ))}
+            <p className="mut sm">Насколько уменьшатся платежи в месяц, когда эти обязательства закроются. Оценка по текущему темпу.</p>
+          </div>
+        </>
+      )}
       <Toast msg={toastMsg} />
     </>
   );

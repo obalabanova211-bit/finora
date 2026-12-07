@@ -2,9 +2,10 @@ import { describe, it, expect } from "vitest";
 import {
   parseRubToKop, fmtKop, fmtKopExact, sumBalances,
   daysInMonth, payDateFor, monthKey, nextPayDate, monthsToEnd, endHuman, isEvent,
-  isPaidIn, monthPayments, monthTotals, loadPercent,
+  paidInMonth, monthPayments, monthTotals, loadPercent,
   interestForMonth, splitPayment, applyPayment,
   simulateClose, endAtTempt, inferRateSot, effRate,
+  payoffProgress, closeForecast, forecastList, forecastHorizons, balanceHistory,
   type Obligation, type JournalEntry,
 } from "../src/domain";
 
@@ -69,7 +70,11 @@ describe("платежи месяца", () => {
   it("нагрузка: 19 000 из 130 000", () => expect(loadPercent(pays, 13000000)).toBe(15));
   it("нагрузка: без дохода null", () => expect(loadPercent(pays, null)).toBeNull());
   it("сумма остатков (по событию входит, закрытое нет)", () => expect(sumBalances(obs)).toBe(20140000));
-  it("isPaidIn находит запись", () => expect(isPaidIn(obs[0]!, journal, 2026, 10)?.id).toBe(101));
+  it("paidInMonth суммирует записи за месяц", () => {
+    expect(paidInMonth(obs[0]!, journal, 2026, 10)).toBe(500000);
+    expect(paidInMonth(obs[0]!, journal, 2026, 9)).toBe(0);
+    expect(paidInMonth(obs[1]!, journal, 2026, 10)).toBe(0);
+  });
   it("isEvent", () => {
     expect(isEvent(obs[3]!)).toBe(true);
     expect(isEvent(obs[0]!)).toBe(false);
@@ -129,4 +134,107 @@ describe("симуляция и оценка ставки", () => {
   it("конец по темпу: 26 платежей от 19-х", () =>
     expect(endAtTempt({ day: 19, payKop: 1850000 }, 26)).toBe("января 2029"));
   it("daysInMonth февраль 2028", () => expect(daysInMonth(2028, 1)).toBe(29));
+});
+
+describe("частичные платежи", () => {
+  const ob: Obligation = { id: 10, name: "Ч", category: "к", day: 25, payKop: 1500000, balanceKop: null, rateSot: null, endMonth: null, event: null, status: "active" };
+  const jr: JournalEntry[] = [{ id: 201, obId: 10, date: "2026-11-20", amountKop: 500000 }];
+
+  it("частичная оплата в текущем месяце -> partial", () => {
+    const pays = monthPayments([ob], jr, 2026, 10, TODAY);
+    expect(pays[0]!.status).toBe("partial");
+    expect(pays[0]!.paidKop).toBe(500000);
+    const tot = monthTotals(pays);
+    expect(tot.paidSum).toBe(500000);
+    expect(tot.remainSum).toBe(1000000);
+    expect(tot.partialN).toBe(1);
+    expect(tot.missN).toBe(0);
+  });
+  it("вторая часть закрывает месяц -> paid, без двойного учёта", () => {
+    const jr2: JournalEntry[] = [...jr, { id: 202, obId: 10, date: "2026-11-24", amountKop: 1000000 }];
+    const pays = monthPayments([ob], jr2, 2026, 10, TODAY);
+    expect(pays[0]!.status).toBe("paid");
+    expect(monthTotals(pays).paidSum).toBe(1500000);
+    expect(monthTotals(pays).remainSum).toBe(0);
+  });
+  it("прошедший месяц с недоплатой -> missed, недоплата в остатке", () => {
+    const ob2: Obligation = { ...ob, id: 11, day: 5 };
+    const pays = monthPayments([ob2], [{ id: 203, obId: 11, date: "2026-11-05", amountKop: 500000 }], 2026, 10, TODAY);
+    expect(pays[0]!.status).toBe("missed");
+    const tot = monthTotals(pays);
+    expect(tot.missN).toBe(1);
+    expect(tot.remainSum).toBe(1000000);
+    expect(tot.paidSum).toBe(500000);
+  });
+});
+
+describe("прогресс погашения", () => {
+  it("автокредит: выплачено 738 000 из 1 150 000 -> 64%", () => {
+    const p = payoffProgress({ startKop: 115000000, balanceKop: 41200000 });
+    expect(p!.paidKop).toBe(73800000);
+    expect(p!.pct).toBe(64);
+  });
+  it("остаток больше первоначальной -> без отрицательных значений", () => {
+    const p = payoffProgress({ startKop: 10000000, balanceKop: 12000000 });
+    expect(p!.paidKop).toBe(0);
+    expect(p!.pct).toBe(0);
+  });
+  it("без первоначальной суммы прогресса нет", () => {
+    expect(payoffProgress({ startKop: null, balanceKop: 41200000 })).toBeNull();
+    expect(payoffProgress({ startKop: 100, balanceKop: null })).toBeNull();
+  });
+});
+
+describe("прогноз завершения", () => {
+  const bank: Obligation = { id: 21, name: "Авто", category: "к", day: 19, payKop: 1850000, balanceKop: 41200000, rateSot: null, endMonth: "2029-01", event: null, status: "active" };
+  const sim: Obligation = { id: 22, name: "Карта", category: "к", day: 23, payKop: 1700000, balanceKop: 24200000, rateSot: 3990, endMonth: null, event: null, status: "active" };
+  const rassrochka: Obligation = { id: 23, name: "Телефон", category: "к", day: 12, payKop: 550000, balanceKop: 1650000, rateSot: 0, endMonth: null, event: null, status: "active" };
+  const regular: Obligation = { id: 24, name: "Аренда", category: "к", day: 1, payKop: 3500000, balanceKop: null, rateSot: null, endMonth: null, event: null, status: "active" };
+
+  it("по графику банка", () => {
+    const fc = closeForecast(bank, TODAY);
+    expect(fc).toEqual({ endKey: "2029-01", paymentsLeft: 26, est: false });
+  });
+  it("по текущему темпу с пометкой оценки", () => {
+    const fc = closeForecast(sim, TODAY)!;
+    expect(fc.est).toBe(true);
+    expect(fc.paymentsLeft).toBeGreaterThan(15);
+    expect(fc.paymentsLeft).toBeLessThan(26);
+  });
+  it("регулярный без остатка и event без прогноза", () => {
+    expect(closeForecast(regular, TODAY)).toBeNull();
+    expect(closeForecast({ ...sim, payKop: null }, TODAY)).toBeNull();
+  });
+  it("список отсортирован по месяцу закрытия", () => {
+    const rows = forecastList([bank, sim, rassrochka, regular], TODAY);
+    expect(rows[0]!.ob.id).toBe(23); // рассрочка ~3 платежа
+    expect(rows.length).toBe(3);
+  });
+  it("горизонты 3/6/12 месяцев", () => {
+    const hz = forecastHorizons([bank, sim, rassrochka, regular], [3, 6, 12], TODAY);
+    expect(hz.map(h => h.months)).toEqual([3, 6, 12]);
+    // рассрочка: последний платёж февраль 2027 — на границе горизонта 3 мес
+    expect(hz[0]!.closingN).toBe(1);
+    expect(hz[0]!.freedKop).toBe(550000);
+    expect(hz[1]!.closingN).toBe(1); // к маю 2027 всё ещё только рассрочка
+    expect(hz[2]!.closingN).toBe(1);
+  });
+});
+
+describe("история изменения остатка", () => {
+  it("точки от первоначального остатка к текущему", () => {
+    const ob: Obligation = { id: 31, name: "И", category: "к", day: 5, payKop: 1500000, balanceKop: 30000000, rateSot: null, endMonth: null, event: null, status: "active" };
+    const jr: JournalEntry[] = [
+      { id: 301, obId: 31, date: "2026-10-05", amountKop: 1500000, bodyKop: 1500000 },
+      { id: 302, obId: 31, date: "2026-11-05", amountKop: 1400000, bodyKop: 1400000 },
+    ];
+    const pts = balanceHistory(ob, jr)!;
+    expect(pts.map(p => p.balanceKop)).toEqual([32900000, 31400000, 30000000]);
+    expect(pts[2]!.date).toBe("2026-11-05");
+  });
+  it("без оплат в остатке истории нет", () => {
+    const ob: Obligation = { id: 32, name: "И", category: "к", day: 5, payKop: 1500000, balanceKop: 30000000, rateSot: null, endMonth: null, event: null, status: "active" };
+    expect(balanceHistory(ob, [])).toBeNull();
+    expect(balanceHistory({ ...ob, balanceKop: null }, [{ id: 303, obId: 32, date: "2026-10-05", amountKop: 1500000, bodyKop: 1500000 }])).toBeNull();
+  });
 });

@@ -66,6 +66,7 @@ export default function CalendarPage() {
           if (ps) {
             const s = ps[0]!.status;
             if (s === "paid") { cls += " paid"; dot = "p"; }
+            else if (s === "partial") { cls += " paid"; dot = "h"; }
             else if (s === "missed") { cls += " miss"; dot = "m"; }
             else dot = "u";
           }
@@ -88,8 +89,9 @@ export default function CalendarPage() {
               <div style={{ textAlign: "right" }}>
                 <b className="num">{fmtKop(p.amountKop)}</b><br />
                 {p.status === "paid" ? <span className="badge b-ok">Оплачен</span>
-                  : p.status === "missed" ? <span className="badge b-red">Пропущен</span>
-                    : <span className="badge b-mut">Предстоящий</span>}
+                  : p.status === "partial" ? <span className="badge b-ok">Частично {fmtKop(p.paidKop)}</span>
+                    : p.status === "missed" ? <span className="badge b-red">Пропущен</span>
+                      : <span className="badge b-mut">Предстоящий</span>}
               </div>
             </div>
           </div>

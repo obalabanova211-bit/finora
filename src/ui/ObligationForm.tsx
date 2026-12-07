@@ -33,6 +33,7 @@ export default function ObligationForm({ ob }: { ob?: Obligation }) {
   const [pay, setPay] = useState(kopToInput(ob?.payKop ?? null));
   const [day, setDay] = useState(ob && !ob.event ? String(ob.day) : "");
   const [bal, setBal] = useState(kopToInput(ob?.balanceKop ?? null));
+  const [first, setFirst] = useState(kopToInput(ob?.startKop ?? null));
   const [rate, setRate] = useState(sotToInput(ob?.rateSot ?? null));
   const [endM, setEndM] = useState(ob?.endMonth ?? "");
   const [isEv, setIsEv] = useState(!!ob?.event);
@@ -56,6 +57,7 @@ export default function ObligationForm({ ob }: { ob?: Obligation }) {
       return;
     }
     const balNum = bal.trim() === "" ? null : parseRubToKop(bal);
+    const firstNum = first.trim() === "" ? null : parseRubToKop(first);
     const draft = {
       name: name.trim(),
       category: cat,
@@ -63,6 +65,7 @@ export default function ObligationForm({ ob }: { ob?: Obligation }) {
       day: isEv ? 1 : dayN,
       // 0 в остатке = «без остатка» (регулярный платёж), чтобы не уводить запись в кредиты
       balanceKop: !isEv && balNum === 0 ? null : balNum,
+      startKop: firstNum !== null && firstNum <= 0 ? null : firstNum,
       rateSot: parseRateToSot(rate),
       endMonth: endM || null,
       event: isEv ? (evt.trim() || "") : null,
@@ -110,6 +113,9 @@ export default function ObligationForm({ ob }: { ob?: Obligation }) {
           <summary>Подробнее (необязательно)</summary>
           <label className="f">Остаток обязательства, ₽ — оставьте пустым (или впишите 0) для регулярного платежа: аренда, коммуналка, подписки</label>
           <input type="number" min={0} step="any" value={bal} onChange={e => setBal(e.target.value)} />
+
+          <label className="f">Первоначальная сумма, ₽ (необязательно — из договора). Тогда покажем прогресс погашения</label>
+          <input type="number" min={0} step="any" value={first} onChange={e => setFirst(e.target.value)} placeholder="Например: 1 150 000" />
 
           <label className="f">Когда возвращать</label>
           <select value={isEv ? "event" : ""} onChange={e => setIsEv(e.target.value === "event")}>
