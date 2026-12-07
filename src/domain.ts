@@ -21,6 +21,8 @@ export interface Obligation {
   balanceKop: number | null;
   /** первоначальная сумма из договора; поле опционально — старые копии данных его не содержат */
   startKop?: number | null;
+  /** с какого месяца учитываются платежи "YYYY-MM"; поле опционально — старые записи без него */
+  since?: string | null;
   /** ставка, сотые доли процента в год; null — неизвестна */
   rateSot: number | null;
   /** дата окончания по графику банка, "YYYY-MM"; null — неизвестна */
@@ -182,13 +184,27 @@ export function paidInMonth(ob: Pick<Obligation, "id">, journal: JournalEntry[],
   return s;
 }
 
+export function initialSince(day: number, today?: Date): string {
+  // месяц начала учёта для нового обязательства: текущий месяц,
+  // а если платёж этого месяца уже прошёл — следующий
+  const t0 = today ?? new Date();
+  const t = new Date(t0.getFullYear(), t0.getMonth(), t0.getDate());
+  if (payDateFor(day, t.getFullYear(), t.getMonth()) < t) {
+    const nxt = new Date(t.getFullYear(), t.getMonth() + 1, 1);
+    return monthKey(nxt.getFullYear(), nxt.getMonth());
+  }
+  return monthKey(t.getFullYear(), t.getMonth());
+}
+
 export function monthPayments(obligations: Obligation[], journal: JournalEntry[], y: number, mIdx: number, today?: Date): MonthPayment[] {
-  // только обычные обязательства: «по событию» (без платежа) и закрытые не участвуют
+  // только обычные обязательства: «по событию» (без платежа) и закрытые не участвуют;
+  // месяцы до начала учёта (since) не считаются пропущенными — обязательства тогда ещё не было
   const t0 = today ?? new Date();
   const t = new Date(t0.getFullYear(), t0.getMonth(), t0.getDate());
   const out: MonthPayment[] = [];
   for (const o of obligations) {
     if (o.status !== "active" || !o.payKop) continue;
+    if (o.since && monthKey(y, mIdx) < o.since) continue;
     const d = payDateFor(o.day, y, mIdx);
     const paid = paidInMonth(o, journal, y, mIdx);
     const full = paid >= o.payKop;

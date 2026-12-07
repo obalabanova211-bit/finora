@@ -3,7 +3,7 @@
 import { Suspense, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import {
-  effRate, endAtTempt, endHuman, fmtKop, isEvent, paidInMonth, monthsToEnd,
+  effRate, endAtTempt, endHuman, fmtKop, isEvent, paidInMonth, monthsToEnd, monthKey,
   nextPayDate, payDateFor, simulateClose, balanceHistory, payoffProgress, MONTH_RU, MONTH_RU_G,
   type Obligation,
 } from "../../src/domain";
@@ -52,7 +52,7 @@ function ItemInner() {
   const paidM = paidInMonth(ob, st.journal, y, m);
   const full = !!(ob.payKop && paidM >= ob.payKop);
   const part = !!(ob.payKop && !full && paidM > 0);
-  const miss = !!(ob.payKop && !full && payDateFor(ob.day, y, m) < t);
+  const miss = !!(ob.payKop && !full && payDateFor(ob.day, y, m) < t && monthKey(y, m) >= (ob.since ?? "0000-00"));
   const hist = st.journal.filter(j => j.obId === ob.id).sort((a, b) => b.id - a.id).slice(0, 5);
   const er = effRate(ob);
   const ev = isEvent(ob);

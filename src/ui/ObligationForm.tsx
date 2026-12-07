@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { parseRubToKop, type Obligation } from "../domain";
+import { parseRubToKop, initialSince, type Obligation } from "../domain";
 import { addObligation, updateObligation } from "../store";
 import { useAppState } from "./useAppState";
 
@@ -66,6 +66,8 @@ export default function ObligationForm({ ob }: { ob?: Obligation }) {
       // 0 в остатке = «без остатка» (регулярный платёж), чтобы не уводить запись в кредиты
       balanceKop: !isEv && balNum === 0 ? null : balNum,
       startKop: firstNum !== null && firstNum <= 0 ? null : firstNum,
+      // новое обязательство не может быть пропущенным за время до его появления
+      since: isEv ? null : (editing && ob?.since ? ob.since : initialSince(dayN, new Date())),
       rateSot: parseRateToSot(rate),
       endMonth: endM || null,
       event: isEv ? (evt.trim() || "") : null,

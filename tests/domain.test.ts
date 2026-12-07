@@ -2,7 +2,7 @@ import { describe, it, expect } from "vitest";
 import {
   parseRubToKop, fmtKop, fmtKopExact, sumBalances,
   daysInMonth, payDateFor, monthKey, nextPayDate, monthsToEnd, endHuman, isEvent,
-  paidInMonth, monthPayments, monthTotals, loadPercent,
+  paidInMonth, monthPayments, monthTotals, loadPercent, initialSince,
   interestForMonth, splitPayment, applyPayment,
   simulateClose, endAtTempt, inferRateSot, effRate,
   payoffProgress, closeForecast, forecastList, forecastHorizons, balanceHistory,
@@ -165,6 +165,23 @@ describe("частичные платежи", () => {
     expect(tot.missN).toBe(1);
     expect(tot.remainSum).toBe(1000000);
     expect(tot.paidSum).toBe(500000);
+  });
+});
+
+describe("начало учёта нового обязательства", () => {
+  it("день платежа уже прошёл -> со следующего месяца", () => expect(initialSince(6, TODAY)).toBe("2026-12"));
+  it("день ещё впереди -> с текущего месяца", () => expect(initialSince(25, TODAY)).toBe("2026-11"));
+  it("месяцы до начала учёта не попадают в платежи и не считаются пропущенными", () => {
+    const ob: Obligation = { id: 41, name: "Н", category: "к", day: 5, payKop: 1500000, balanceKop: 10000000, rateSot: null, endMonth: null, event: null, status: "active", since: "2026-12" };
+    expect(monthPayments([ob], [], 2026, 10, TODAY)).toHaveLength(0); // ноябрь — до начала учёта
+    const dec = monthPayments([ob], [], 2026, 11, TODAY);
+    expect(dec).toHaveLength(1);
+    expect(dec[0]!.status).toBe("upcoming");
+  });
+  it("без начала учёта — старое поведение", () => {
+    const ob: Obligation = { id: 42, name: "Н", category: "к", day: 5, payKop: 1500000, balanceKop: 10000000, rateSot: null, endMonth: null, event: null, status: "active" };
+    expect(monthPayments([ob], [], 2026, 10, TODAY)[0]!.status).toBe("missed");
+    expect(monthKey(2026, 10)).toBe("2026-11");
   });
 });
 
