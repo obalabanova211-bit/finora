@@ -1,7 +1,7 @@
 import { describe, it, expect } from "vitest";
 import {
   emptyState, addObligation, updateObligation, deleteObligation, closeObligation,
-  recordPayment, undoPayment, listSections, sectionTotals,
+  recordPayment, undoPayment, listSections, sectionTotals, addIncome, deleteIncome,
   type ObligationDraft,
 } from "../src/store";
 
@@ -42,6 +42,22 @@ describe("операции с обязательствами", () => {
     st = closeObligation(st, 1);
     expect(st.obligations[0]!.status).toBe("closed");
     expect(st.obligations[0]!.balanceKop).toBe(0);
+  });
+});
+
+describe("поступления дохода", () => {
+  it("добавление и удаление", () => {
+    let st = emptyState();
+    st = addIncome(st, { date: "2026-12-05", amountKop: 10000, note: "мелочь" });
+    st = addIncome(st, { date: "2026-12-20", amountKop: 1000000 });
+    expect(st.incomes).toHaveLength(2);
+    expect(st.incomes[0]!.note).toBe("мелочь");
+    st = deleteIncome(st, st.incomes[0]!.id);
+    expect(st.incomes).toHaveLength(1);
+    expect(st.incomes[0]!.amountKop).toBe(1000000);
+  });
+  it("emptyState содержит пустой список поступлений", () => {
+    expect(emptyState().incomes).toEqual([]);
   });
 });
 

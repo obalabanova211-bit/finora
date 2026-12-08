@@ -24,7 +24,8 @@ export function parseBackup(raw: string): AppState | null {
       ? (j as { data?: AppState }).data!
       : (j as AppState).obligations ? (j as AppState) : null;
     if (!d || !Array.isArray(d.obligations) || !Array.isArray(d.journal)) return null;
-    return { ...d, v: 1 };
+    // старые копии без поля incomes — дополняем
+    return { ...d, v: 1, incomes: d.incomes ?? [] };
   } catch {
     return null;
   }

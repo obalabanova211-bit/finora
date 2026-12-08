@@ -43,6 +43,13 @@ export interface JournalEntry {
   est?: boolean;
 }
 
+export interface IncomeEntry {
+  id: number;
+  date: string; // "YYYY-MM-DD"
+  amountKop: number;
+  note?: string;
+}
+
 export interface MonthPayment {
   ob: Obligation;
   date: Date;
@@ -238,6 +245,23 @@ export function loadPercent(pays: MonthPayment[], incomeKop: number | null): num
   if (!incomeKop || incomeKop <= 0) return null;
   const tot = monthTotals(pays);
   return Math.round((tot.sum / incomeKop) * 100);
+}
+
+/* ---------- доход ---------- */
+
+export function sumIncomesMonth(incomes: IncomeEntry[], y: number, mIdx: number): number {
+  const key = monthKey(y, mIdx);
+  let s = 0;
+  for (const i of incomes) {
+    if (i.date.slice(0, 7) === key) s += i.amountKop;
+  }
+  return s;
+}
+
+export function monthIncome(incomes: IncomeEntry[], incomeKop: number | null, y: number, mIdx: number): number | null {
+  // расписанные поступления месяца главнее общей суммы; если за месяц расписки нет — общая сумма
+  const s = sumIncomesMonth(incomes, y, mIdx);
+  return s > 0 ? s : incomeKop;
 }
 
 /* ---------- списание платежа: сначала проценты, потом тело ---------- */

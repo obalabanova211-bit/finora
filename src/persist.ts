@@ -12,7 +12,8 @@ export function loadState(): AppState | null {
     if (!raw) return null;
     const parsed = JSON.parse(raw) as { v?: number; data?: AppState };
     if (parsed.v !== 1 || !parsed.data || !Array.isArray(parsed.data.obligations)) return null;
-    return parsed.data;
+    // старые данные без поля incomes — дополняем
+    return { ...parsed.data, incomes: parsed.data.incomes ?? [] };
   } catch {
     return null;
   }

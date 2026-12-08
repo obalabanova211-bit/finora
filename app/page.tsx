@@ -2,9 +2,10 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { fmtKop, monthPayments, monthTotals, loadPercent, payoffProgress, forecastList, MONTH_RU, MONTH_RU_G, endHuman, parseRubToKop } from "../src/domain";
+import { fmtKop, monthPayments, monthTotals, loadPercent, payoffProgress, forecastList, monthIncome, sumIncomesMonth, MONTH_RU, MONTH_RU_G, endHuman } from "../src/domain";
 import { listSections, sectionTotals } from "../src/store";
 import { useAppState } from "../src/ui/useAppState";
+import IncomeModal from "../src/ui/IncomeModal";
 import Toast from "../src/ui/Toast";
 
 function Welcome({ loadDemo, toast, toastMsg }: { loadDemo: () => void; toast: (m: string) => void; toastMsg: string }) {
@@ -32,7 +33,6 @@ function Welcome({ loadDemo, toast, toastMsg }: { loadDemo: () => void; toast: (
 export default function HomePage() {
   const { st, ready, apply, loadDemo, toastMsg, toast } = useAppState();
   const [incOpen, setIncOpen] = useState(false);
-  const [incVal, setIncVal] = useState("");
 
   if (!ready || !st) return <Toast msg={toastMsg} />;
 
@@ -46,20 +46,14 @@ export default function HomePage() {
   const secs = listSections(st);
   const sum = sectionTotals(secs).balanceTotal;
   const activeN = secs.credits.length + secs.regular.length + secs.events.length;
-  const load = loadPercent(pays, st.incomeKop);
+  const inc = monthIncome(st.incomes, st.incomeKop, y, m);
+  const incDetailed = sumIncomesMonth(st.incomes, y, m) > 0;
+  const load = loadPercent(pays, inc);
   const missed = pays.filter(p => p.status === "missed");
   const upcoming = pays.filter(p => p.status === "upcoming" || p.status === "partial").slice(0, 3);
   const forecast = forecastList(st.obligations, t);
   const firstToClose = forecast[0];
   const firstProg = firstToClose ? payoffProgress(firstToClose.ob) : null;
-
-  const saveIncome = () => {
-    const kop = incVal.trim() === "" ? null : parseRubToKop(incVal);
-    if (incVal.trim() !== "" && !(kop !== null && kop > 0)) { toast("Похоже, это не число"); return; }
-    apply({ ...st, incomeKop: kop });
-    setIncOpen(false);
-    toast(kop ? "Доход обновлён" : "Доход убран");
-  };
 
   if (st.obligations.length === 0) {
     return (
@@ -98,14 +92,14 @@ export default function HomePage() {
         <div className="k">Финансовая нагрузка</div>
         <div className="row" style={{ marginTop: 4 }}>
           <span className="big num">{load === null ? "—" : load + "%"}</span>
-          <button className="linkbtn" onClick={() => { setIncVal(st.incomeKop !== null ? String(st.incomeKop / 100) : ""); setIncOpen(true); }}>
-            {st.incomeKop !== null ? "Доход " + fmtKop(st.incomeKop) : "Указать доход"} ✎
+          <button className="linkbtn" onClick={() => setIncOpen(true)}>
+            {inc !== null ? "Доход " + fmtKop(inc) : "Указать доход"} ✎
           </button>
         </div>
         <div className="loadbar"><i style={{ width: load === null ? 0 : Math.min(100, load), background: load !== null && load > 60 ? "#B9770E" : undefined }} /></div>
         {load === null
           ? <p className="mut sm">Укажите доход, чтобы видеть нагрузку.</p>
-          : <p className="mut sm">Платежи месяца к доходу за месяц.</p>}
+          : <p className="mut sm">{incDetailed ? "Платежи месяца к поступлениям этого месяца." : "Платежи месяца к доходу за месяц."}</p>}
       </div>
 
       {missed.length > 0 && (
@@ -169,17 +163,7 @@ export default function HomePage() {
 
       <Link href="/add" className="btn" style={{ display: "block", textAlign: "center", textDecoration: "none", marginTop: 18 }}>+ Добавить обязательство</Link>
 
-      {incOpen && (
-        <div className="mask" onClick={e => { if (e.target === e.currentTarget) setIncOpen(false); }}>
-          <div className="modal">
-            <h3>Доход за месяц</h3>
-            <label className="f">Сколько получаете в месяц, ₽</label>
-            <input type="number" min={0} step="any" value={incVal} onChange={e => setIncVal(e.target.value)} placeholder="Например: 120 000" autoFocus />
-            <button className="btn" onClick={saveIncome}>Сохранить</button>
-            <button className="btn ghost" onClick={() => setIncOpen(false)}>Отмена</button>
-          </div>
-        </div>
-      )}
+      {incOpen && <IncomeModal st={st} apply={apply} toast={toast} onClose={() => setIncOpen(false)} />}
       <Toast msg={toastMsg} />
     </>
   );

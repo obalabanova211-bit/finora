@@ -2,7 +2,7 @@
    Не знает про React и браузер: UI вызывает их и получает новое состояние. */
 
 import {
-  type Obligation, type JournalEntry, type EffectiveRate, type MonthPayment,
+  type Obligation, type JournalEntry, type IncomeEntry, type EffectiveRate, type MonthPayment,
   splitPayment, effRate, isEvent, nextPayDate, monthPayments, monthKey,
 } from "./domain";
 
@@ -10,6 +10,8 @@ export interface AppState {
   v: 1;
   welcomed: boolean;
   incomeKop: number | null;
+  /** расписанные поступления дохода по датам; общая сумма месяца — из них */
+  incomes: IncomeEntry[];
   lastBackup: string | null;
   seq: number;
   obligations: Obligation[];
@@ -17,7 +19,7 @@ export interface AppState {
 }
 
 export function emptyState(): AppState {
-  return { v: 1, welcomed: false, incomeKop: null, lastBackup: null, seq: 1, obligations: [], journal: [] };
+  return { v: 1, welcomed: false, incomeKop: null, incomes: [], lastBackup: null, seq: 1, obligations: [], journal: [] };
 }
 
 export type ObligationDraft = Omit<Obligation, "id">;
@@ -37,6 +39,19 @@ export function updateObligation(st: AppState, id: number, patch: Partial<Obliga
     ...st,
     obligations: st.obligations.map(o => (o.id === id ? { ...o, ...patch } : o)),
   };
+}
+
+export function addIncome(st: AppState, e: { date: string; amountKop: number; note?: string }): AppState {
+  return {
+    ...st,
+    seq: st.seq + 1,
+    incomes: [...st.incomes, { ...e, id: st.seq }],
+    welcomed: true,
+  };
+}
+
+export function deleteIncome(st: AppState, id: number): AppState {
+  return { ...st, incomes: st.incomes.filter(i => i.id !== id) };
 }
 
 export function deleteObligation(st: AppState, id: number): AppState {

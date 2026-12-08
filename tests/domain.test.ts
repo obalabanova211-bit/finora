@@ -3,6 +3,7 @@ import {
   parseRubToKop, fmtKop, fmtKopExact, sumBalances,
   daysInMonth, payDateFor, monthKey, nextPayDate, monthsToEnd, endHuman, isEvent,
   paidInMonth, monthPayments, monthTotals, loadPercent, initialSince,
+  sumIncomesMonth, monthIncome, type IncomeEntry,
   interestForMonth, splitPayment, applyPayment,
   simulateClose, endAtTempt, inferRateSot, effRate,
   payoffProgress, closeForecast, forecastList, forecastHorizons, balanceHistory,
@@ -165,6 +166,23 @@ describe("частичные платежи", () => {
     expect(tot.missN).toBe(1);
     expect(tot.remainSum).toBe(1000000);
     expect(tot.paidSum).toBe(500000);
+  });
+});
+
+describe("доход по поступлениям", () => {
+  const inc: IncomeEntry[] = [
+    { id: 1, date: "2026-12-05", amountKop: 10000 },
+    { id: 2, date: "2026-12-20", amountKop: 1000000, note: "перевод" },
+    { id: 3, date: "2026-11-30", amountKop: 500000 },
+  ];
+  it("сумма поступлений месяца", () => {
+    expect(sumIncomesMonth(inc, 2026, 11)).toBe(1010000);
+    expect(sumIncomesMonth(inc, 2026, 9)).toBe(0);
+  });
+  it("расписанные поступления главнее общей суммы", () => {
+    expect(monthIncome(inc, 13000000, 2026, 11)).toBe(1010000);
+    expect(monthIncome(inc, 13000000, 2026, 9)).toBe(13000000); // месяц без расписки — общая сумма
+    expect(monthIncome([], null, 2026, 11)).toBeNull();
   });
 });
 

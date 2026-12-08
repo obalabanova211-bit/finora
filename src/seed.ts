@@ -1,6 +1,7 @@
 /* Демонстрационные данные для кнопки «Показать на примере».
    Те же позиции, что в прототипе finora.html. */
 
+import { monthKey } from "./domain";
 import { type AppState, addObligation, type ObligationDraft } from "./store";
 
 const DEMO: ObligationDraft[] = [
@@ -14,7 +15,15 @@ const DEMO: ObligationDraft[] = [
 ];
 
 export function demoState(): AppState {
-  let st: AppState = { v: 1, welcomed: true, incomeKop: 13000000, lastBackup: null, seq: 1, obligations: [], journal: [] };
+  const mk = monthKey(new Date().getFullYear(), new Date().getMonth());
+  let st: AppState = {
+    v: 1, welcomed: true, incomeKop: 13000000,
+    incomes: [
+      { id: 901, date: mk + "-05", amountKop: 8000000, note: "зарплата" },
+      { id: 902, date: mk + "-15", amountKop: 5000000, note: "перевод за проект" },
+    ],
+    lastBackup: null, seq: 1, obligations: [], journal: [],
+  };
   for (const d of DEMO) st = addObligation(st, d);
   return st;
 }
