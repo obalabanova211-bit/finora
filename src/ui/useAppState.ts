@@ -14,7 +14,11 @@ export function useAppState() {
   const toastTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
-    setSt(loadState() ?? emptyState());
+    let st = loadState() ?? emptyState();
+    // ссылка с ?demo=1 открывает демо у тех, у кого данных ещё нет
+    const sp = new URLSearchParams(window.location.search);
+    if (sp.has("demo") && !st.welcomed && st.obligations.length === 0) st = demoState();
+    setSt(st);
   }, []);
 
   useEffect(() => {
