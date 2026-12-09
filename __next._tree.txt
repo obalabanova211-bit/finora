@@ -1,3 +1,3 @@
 :HL["/finora/_next/static/chunks/36w12et16rl-t.css","style"]
 1:[["children",{"s":"__PAGE__","h":160}]]
-0:{"b":"d_KJ3MHqDM4SMXLGF_KDz","t":{"t":{"s":"","h":80,"c":"$Q1"}}}
+0:{"b":"p6Qo6zqV2lhoak3vxN_WI","t":{"t":{"s":"","h":80,"c":"$Q1"}}}
