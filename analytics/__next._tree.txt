@@ -1,4 +1,4 @@
 :HL["/finora/_next/static/chunks/36w12et16rl-t.css","style"]
 2:[["children",{"s":"__PAGE__","h":160}]]
 1:[["children",{"s":"analytics","h":96,"c":"$Q2"}]]
-0:{"b":"xkPiAxzjGZ_w8jpumYv22","t":{"t":{"s":"","h":80,"c":"$Q1"}}}
+0:{"b":"Bqov3vce7o6KS_2Tq4jHj","t":{"t":{"s":"","h":80,"c":"$Q1"}}}
